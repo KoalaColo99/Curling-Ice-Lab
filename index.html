@@ -1,0 +1,1535 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Curling Ice Lab</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #16202a;
+      --muted: #5f6d78;
+      --line: #cdd8df;
+      --panel: #f7fafc;
+      --ice: #eaf7fb;
+      --blue: #1f75bc;
+      --red: #d94a44;
+      --gold: #d9a521;
+      --green: #188a5b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: #ffffff;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(280px, 360px) 1fr minmax(280px, 360px);
+      gap: 0;
+    }
+
+    aside {
+      border-right: 1px solid var(--line);
+      background: var(--panel);
+      padding: 18px;
+      overflow: auto;
+      max-height: 100vh;
+    }
+
+    aside:last-child {
+      border-right: 0;
+      border-left: 1px solid var(--line);
+    }
+
+    main {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      background: linear-gradient(180deg, #ffffff, #edf8fb);
+    }
+
+    h1 {
+      font-size: 22px;
+      line-height: 1.12;
+      margin: 0 0 6px;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: #304658;
+      margin: 22px 0 10px;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.42;
+      font-size: 14px;
+    }
+
+    .topbar {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: rgba(255, 255, 255, .88);
+    }
+
+    .status {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 10px;
+      background: #fff;
+      color: #304658;
+      white-space: nowrap;
+    }
+
+    .canvas-wrap {
+      min-height: 520px;
+      padding: 16px;
+      display: grid;
+      place-items: center;
+    }
+
+    canvas {
+      width: min(100%, 920px);
+      height: min(76vh, 720px);
+      min-height: 520px;
+      border: 1px solid #b6ccd7;
+      border-radius: 8px;
+      background: var(--ice);
+      box-shadow: 0 18px 45px rgba(29, 63, 86, .12);
+      touch-action: none;
+    }
+
+    .controls {
+      display: grid;
+      gap: 14px;
+    }
+
+    label {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px 12px;
+      align-items: center;
+      font-size: 13px;
+      color: #26394a;
+    }
+
+    input[type="range"], label select {
+      grid-column: 1 / -1;
+      width: 100%;
+      accent-color: var(--blue);
+    }
+
+    select, button {
+      font: inherit;
+    }
+
+    select {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .value {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .buttons {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    button {
+      border: 1px solid #9fb5c0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #fff;
+      color: #193248;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: #163b57;
+      color: #fff;
+      border-color: #163b57;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    .readout {
+      display: grid;
+      gap: 9px;
+      margin-top: 12px;
+    }
+
+    .metric {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      padding: 9px 0;
+      border-bottom: 1px solid #dce6eb;
+      font-size: 13px;
+    }
+
+    .metric strong {
+      font-weight: 650;
+    }
+
+    .metric span:last-child {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .agent-row {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #dce6eb;
+      font-size: 13px;
+    }
+
+    .shot-log {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 12px;
+      max-height: 220px;
+      overflow: auto;
+      border-top: 1px solid #dce6eb;
+      padding-top: 8px;
+    }
+
+    .shot-entry {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid #dce6eb;
+    }
+
+    .shot-entry strong {
+      font-size: 12px;
+    }
+
+    .shot-entry span {
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    .footer {
+      border-top: 1px solid var(--line);
+      padding: 10px 18px;
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(255,255,255,.82);
+    }
+
+    @media (max-width: 1080px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      aside {
+        max-height: none;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      aside:last-child {
+        border-left: 0;
+      }
+
+      main {
+        grid-row: 1;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .topbar {
+        display: grid;
+      }
+
+      canvas {
+        min-height: 460px;
+        height: 68vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <h1>Curling Ice Lab</h1>
+      <p>Agent-based curling simulation with physics-informed ice, sweeping, uncertainty, and shot prediction.</p>
+
+      <h2>Shot</h2>
+      <div class="controls" id="shotControls">
+        <label>Shot weight <span class="value" id="weightLabel">Draw</span>
+          <select id="weight">
+            <option value="guard">Guard</option>
+            <option value="draw" selected>Draw</option>
+            <option value="backline">Back line</option>
+            <option value="hack">Hack</option>
+            <option value="control">Control</option>
+            <option value="normal">Normal</option>
+            <option value="peel">Peel</option>
+          </select>
+        </label>
+        <label>Handle turn <span class="value" id="turnLabel">In-turn</span>
+          <select id="turn">
+            <option value="in" selected>In-turn / clockwise</option>
+            <option value="out">Out-turn / counter</option>
+          </select>
+        </label>
+        <label>Release speed <span class="value" data-for="speed"></span><input id="speed" type="range" min="1.8" max="4.8" value="3.25" step="0.01"></label>
+        <label>Line angle <span class="value" data-for="angle"></span><input id="angle" type="range" min="-8" max="8" value="3.2" step="0.1"></label>
+        <label>Release twist <span class="value" data-for="spin"></span><input id="spin" type="range" min="-2.5" max="2.5" value="1.1" step="0.05"></label>
+        <label>Hack foot <span class="value" id="hackLabel">Right hack</span>
+          <select id="hack">
+            <option value="right" selected>Right hack</option>
+            <option value="left">Left hack</option>
+          </select>
+        </label>
+        <label>Hack push <span class="value" data-for="push"></span><input id="push" type="range" min="-0.35" max="0.55" value="0.05" step="0.01"></label>
+        <label>Stone roughness <span class="value" data-for="roughness"></span><input id="roughness" type="range" min="0.6" max="1.6" value="1.0" step="0.01"></label>
+      </div>
+
+      <h2>Game Setup</h2>
+      <div class="controls">
+        <label>Play mode <span class="value" id="modeTypeLabel">Single player</span>
+          <select id="gameMode">
+            <option value="single" selected>Single player: control both</option>
+            <option value="local">Local multiplayer</option>
+            <option value="computer">Individual vs computer</option>
+          </select>
+        </label>
+      </div>
+      <div class="readout">
+        <div class="metric"><strong>Coin flip</strong><span id="coinResult">not flipped</span></div>
+        <div class="metric"><strong>Hammer</strong><span id="hammerTeam">--</span></div>
+        <div class="metric"><strong>Throwing now</strong><span id="currentTeam">--</span></div>
+        <div class="metric"><strong>Control</strong><span id="controlMode">you control both</span></div>
+        <div class="metric"><strong>Stone</strong><span id="shotCount">0 / 16</span></div>
+      </div>
+
+      <h2>Ice Chemistry</h2>
+      <div class="controls">
+        <label>Ice temperature <span class="value" data-for="temperature"></span><input id="temperature" type="range" min="-7.5" max="-2.0" value="-4.6" step="0.1"></label>
+        <label>Humidity <span class="value" data-for="humidity"></span><input id="humidity" type="range" min="25" max="90" value="52" step="1"></label>
+        <label>Pebble height <span class="value" data-for="pebble"></span><input id="pebble" type="range" min="0.3" max="1.6" value="0.85" step="0.01"></label>
+        <label>Frost contamination <span class="value" data-for="frost"></span><input id="frost" type="range" min="0" max="1" value="0.12" step="0.01"></label>
+      </div>
+
+      <h2>Actions</h2>
+      <div class="buttons">
+        <button class="primary" id="throwBtn">Throw</button>
+        <button id="predictBtn">Predict</button>
+        <button id="sweepBtn">Sweep</button>
+        <button id="resetBtn">Reset</button>
+        <button id="coinBtn">Coin flip</button>
+        <button id="nextCallBtn">Next call</button>
+        <button id="fullViewBtn">Full sheet</button>
+        <button id="houseViewBtn">House zoom</button>
+      </div>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <div class="status">
+          <span class="pill">Mode: <strong id="modeLabel">Ready</strong></span>
+          <span class="pill">Team: <strong id="teamPill">Blue</strong></span>
+          <span class="pill">Stochastic ice field: <strong id="iceSeed">seed 174</strong></span>
+          <span class="pill">Hybrid solver: <strong>deterministic + noise</strong></span>
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <select id="strategy">
+            <option value="guard">Guard draw</option>
+            <option value="button" selected>Button draw</option>
+            <option value="takeout">Controlled takeout</option>
+          </select>
+          <select id="camera">
+            <option value="full" selected>Full sheet</option>
+            <option value="house">House zoom</option>
+            <option value="delivery">Delivery zoom</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="rink" width="920" height="720" aria-label="Curling simulation rink"></canvas>
+      </div>
+
+      <div class="footer">
+        The model estimates contact melt film, pebble drag, frost, humidity, thermal drift, curl torque, sweeping heat, and random ice heterogeneity. Coefficients are tunable approximations for product prototyping.
+      </div>
+    </main>
+
+    <aside>
+      <h2>Predictive Simulation</h2>
+      <p>Runs a Monte Carlo rollout around the current shot and environment. The pale paths are likely outcomes; the solid path is the active stone.</p>
+      <div class="readout">
+        <div class="metric"><strong>Skip call</strong><span id="skipCall">Draw to 7</span></div>
+        <div class="metric"><strong>Broom placement</strong><span id="broomPlacement">center button</span></div>
+        <div class="metric"><strong>Handle lesson</strong><span id="handleLesson">turn curls toward broom</span></div>
+        <div class="metric"><strong>Collision model</strong><span id="collisionModel">momentum transfer</span></div>
+        <div class="metric"><strong>Expected stop</strong><span id="expectedStop">--</span></div>
+        <div class="metric"><strong>Uncertainty radius</strong><span id="uncertainty">--</span></div>
+        <div class="metric"><strong>Button probability</strong><span id="buttonProb">--</span></div>
+        <div class="metric"><strong>Mean curl</strong><span id="meanCurl">--</span></div>
+      </div>
+
+      <h2>Agents</h2>
+      <div class="agent-row"><span class="dot"></span><span>Sweeper A: thermal film control</span><strong id="agentA">idle</strong></div>
+      <div class="agent-row"><span class="dot" style="background:#37a0c8"></span><span>Sweeper B: trajectory correction</span><strong id="agentB">idle</strong></div>
+      <div class="agent-row"><span class="dot" style="background:#c9772d"></span><span>Ice observer: adaptive friction estimate</span><strong id="agentC">learning</strong></div>
+
+      <h2>Live Physics</h2>
+      <div class="readout">
+        <div class="metric"><strong>Velocity</strong><span id="velocity">0.00 m/s</span></div>
+        <div class="metric"><strong>Handle turn</strong><span id="handleTurn">clockwise</span></div>
+        <div class="metric"><strong>Spin</strong><span id="spinLive">0.00 rad/s</span></div>
+        <div class="metric"><strong>Effective friction</strong><span id="friction">0.000</span></div>
+        <div class="metric"><strong>Surface film</strong><span id="film">0.00</span></div>
+        <div class="metric"><strong>Score estimate</strong><span id="score">--</span></div>
+      </div>
+
+      <h2>Match Tracker</h2>
+      <p>Shot records save in this browser so you can review what you tried during a full match.</p>
+      <div class="buttons">
+        <button id="exportLogBtn">Export CSV</button>
+        <button id="clearLogBtn">Clear log</button>
+      </div>
+      <div class="readout">
+        <div class="metric"><strong>Logged shots</strong><span id="logCount">0</span></div>
+      </div>
+      <div class="shot-log" id="shotLog"></div>
+    </aside>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("rink");
+    const ctx = canvas.getContext("2d");
+    const sheet = {
+      width: 5.0,
+      playingLength: 42.07,
+      nearTee: 3.66,
+      farTee: 42.07 - 3.66,
+      hogOffset: 6.40,
+      backOffset: 1.829,
+      house: [1.829, 1.219, 0.610, 0.152],
+      hackWidth: 0.152,
+      hackInside: 0.076,
+      hackLine: 0
+    };
+    const meters = { w: sheet.width, h: sheet.playingLength };
+    const view = { yMin: 0, yMax: sheet.playingLength };
+    const ui = Object.fromEntries([...document.querySelectorAll("input, select")].map(el => [el.id, el]));
+    const labels = Object.fromEntries([...document.querySelectorAll("[data-for]")].map(el => [el.dataset.for, el]));
+    const readout = id => document.getElementById(id);
+
+    const state = {
+      seed: 174,
+      running: false,
+      sweeping: false,
+      mode: "Ready",
+      stone: null,
+      path: [],
+      predictions: [],
+      stats: null,
+      target: { x: 0, y: sheet.farTee },
+      teams: {
+        blue: { name: "Blue", color: "#1f75bc" },
+        yellow: { name: "Yellow", color: "#f0c84b" }
+      },
+      hammer: "yellow",
+      coinFlipped: false,
+      deliveryIndex: 0,
+      gameMode: "single",
+      humanTeam: "blue",
+      computerTimer: null,
+      stones: [],
+      matchLog: [],
+      activeShotRecord: null,
+      observerBias: 0
+    };
+
+    const weightPresets = {
+      guard: { label: "Guard", speed: 2.62, target: { x: 0, y: sheet.farTee - sheet.hogOffset + 2.10 } },
+      draw: { label: "Draw", speed: 3.25, target: { x: 0, y: sheet.farTee } },
+      backline: { label: "Back line", speed: 3.48, target: { x: 0, y: sheet.farTee + 0.85 } },
+      hack: { label: "Hack", speed: 3.82, target: { x: 0.28, y: sheet.farTee } },
+      control: { label: "Control", speed: 4.18, target: { x: -0.72, y: sheet.farTee - 1.5 } },
+      normal: { label: "Normal", speed: 4.48, target: { x: 0.64, y: sheet.farTee - 0.5 } },
+      peel: { label: "Peel", speed: 4.78, target: { x: 1.05, y: sheet.farTee - sheet.hogOffset + 2.4 } }
+    };
+
+    function val(id) {
+      return Number(ui[id].value);
+    }
+
+    function fmt(id, suffix = "") {
+      labels[id].textContent = `${val(id).toFixed(id === "humidity" ? 0 : 2)}${suffix}`;
+    }
+
+    function updateLabels() {
+      fmt("speed", " m/s");
+      fmt("angle", " deg");
+      fmt("spin", " rad/s");
+      fmt("push", " m/s");
+      fmt("roughness", "x");
+      fmt("temperature", " C");
+      fmt("humidity", "%");
+      fmt("pebble", " mm");
+      fmt("frost", "");
+      readout("weightLabel").textContent = weightPresets[ui.weight.value].label;
+      readout("turnLabel").textContent = ui.turn.value === "in" ? "In-turn" : "Out-turn";
+      readout("hackLabel").textContent = ui.hack.value === "right" ? "Right hack" : "Left hack";
+      readout("modeTypeLabel").textContent = modeName();
+      updateGamePanel();
+    }
+
+    function firstTeamKey() {
+      return state.hammer === "blue" ? "yellow" : "blue";
+    }
+
+    function currentTeamKey() {
+      const first = firstTeamKey();
+      if (state.deliveryIndex % 2 === 0) return first;
+      return first === "blue" ? "yellow" : "blue";
+    }
+
+    function currentTeam() {
+      return state.teams[currentTeamKey()];
+    }
+
+    function modeName() {
+      if (state.gameMode === "computer") return "Vs computer";
+      if (state.gameMode === "local") return "Local multiplayer";
+      return "Single player";
+    }
+
+    function isComputerTurn() {
+      return state.gameMode === "computer" && currentTeamKey() !== state.humanTeam;
+    }
+
+    function controlLabel() {
+      if (state.gameMode === "computer") return isComputerTurn() ? "computer thinking" : "your turn";
+      if (state.gameMode === "local") return `${currentTeam().name} player`;
+      return "you control both";
+    }
+
+    function turnSpin() {
+      return ui.turn.value === "in" ? Math.abs(val("spin")) : -Math.abs(val("spin"));
+    }
+
+    function updateGamePanel() {
+      const teamKey = currentTeamKey();
+      const team = state.teams[teamKey];
+      readout("coinResult").textContent = state.coinFlipped ? `${state.teams[state.hammer].name} won hammer` : "not flipped";
+      readout("hammerTeam").textContent = state.teams[state.hammer].name;
+      readout("currentTeam").textContent = `${team.name} throws${isComputerTurn() ? " (computer)" : ""}`;
+      readout("controlMode").textContent = controlLabel();
+      readout("teamPill").textContent = team.name;
+      readout("teamPill").style.color = team.color;
+      readout("shotCount").textContent = `${state.deliveryIndex} / 16`;
+      updateSkipCall();
+    }
+
+    function updateSkipCall() {
+      const region = regionForTarget(state.target.y);
+      const turn = ui.turn.value === "in" ? "in-turn" : "out-turn";
+      const weight = weightPresets[ui.weight.value].label.toLowerCase();
+      const broomX = state.target.x > 0.08 ? `${state.target.x.toFixed(1)} m right` : state.target.x < -0.08 ? `${Math.abs(state.target.x).toFixed(1)} m left` : "center";
+      readout("skipCall").textContent = `${currentTeam().name}: ${turn} ${weight} to ${region}`;
+      readout("broomPlacement").textContent = `${broomX}, ${region}`;
+      readout("handleLesson").textContent = ui.turn.value === "in"
+        ? "clockwise curl works back toward the broom line"
+        : "counter curl works back toward the broom line";
+      readout("collisionModel").textContent = ui.weight.value === "control" || ui.weight.value === "normal" || ui.weight.value === "peel"
+        ? "impact transfers normal momentum to promote or remove"
+        : "draw path avoids contact unless line overlaps";
+    }
+
+    function regionForTarget(y) {
+      const regions = [
+        [1, "1 long guard", sheet.farTee - sheet.hogOffset + 0.75],
+        [2, "2 mid guard", sheet.farTee - sheet.hogOffset + 2.10],
+        [3, "3 tight guard", sheet.farTee - sheet.hogOffset + 3.45],
+        [4, "4 top 12", sheet.farTee - sheet.house[0]],
+        [5, "5 top 8", sheet.farTee - sheet.house[1]],
+        [6, "6 top 4", sheet.farTee - sheet.house[2]],
+        [7, "7 button", sheet.farTee],
+        [8, "8 back 4", sheet.farTee + sheet.house[2]],
+        [9, "9 back 8", sheet.farTee + sheet.house[1]],
+        [10, "10 back 12", sheet.farTee + sheet.house[0]]
+      ];
+      return regions.reduce((best, item) => Math.abs(item[2] - y) < Math.abs(best[2] - y) ? item : best)[1];
+    }
+
+    function seededNoise(x, y, seed = state.seed) {
+      const n = Math.sin(x * 91.7 + y * 37.3 + seed * 11.13) * 43758.5453;
+      return n - Math.floor(n);
+    }
+
+    function smoothNoise(x, y) {
+      const ix = Math.floor(x), iy = Math.floor(y);
+      const fx = x - ix, fy = y - iy;
+      const a = seededNoise(ix, iy);
+      const b = seededNoise(ix + 1, iy);
+      const c = seededNoise(ix, iy + 1);
+      const d = seededNoise(ix + 1, iy + 1);
+      const sx = fx * fx * (3 - 2 * fx);
+      const sy = fy * fy * (3 - 2 * fy);
+      return lerp(lerp(a, b, sx), lerp(c, d, sx), sy);
+    }
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+    function envAt(x, y, sweep = state.sweeping) {
+      const temp = val("temperature");
+      const humidity = val("humidity") / 100;
+      const pebble = val("pebble");
+      const frost = val("frost");
+      const roughness = val("roughness");
+      const heterogeneity = (smoothNoise(x * 1.4 + 8, y * .42) - .5) * 0.16;
+      const thermalPenalty = Math.abs(temp + 4.7) * 0.006;
+      const meltFilm = clamp(0.48 + (temp + 5.2) * 0.095 + humidity * 0.18 + (sweep ? 0.24 : 0), 0.05, 0.95);
+      const frostDrag = frost * (0.011 + humidity * 0.008);
+      const pebbleDrag = 0.010 + pebble * 0.007 + Math.max(0, pebble - 1.1) * 0.007;
+      const filmReduction = meltFilm * 0.006;
+      const mu = clamp((pebbleDrag + frostDrag + thermalPenalty - filmReduction + heterogeneity * 0.010) * roughness + state.observerBias, 0.006, 0.055);
+      const anisotropy = (smoothNoise(x * .8, y * .8 + 22) - .5) * 0.026 + frost * 0.012;
+      return { mu, meltFilm, anisotropy, heterogeneity };
+    }
+
+    function makeStone(variance = 0) {
+      const angle = (val("angle") + randomNormal() * variance * 1.2) * Math.PI / 180;
+      const hackX = ui.hack.value === "right" ? sheet.hackInside + sheet.hackWidth / 2 : -(sheet.hackInside + sheet.hackWidth / 2);
+      const speed = Math.max(0.2, val("speed") + val("push") + randomNormal() * variance * 0.11);
+      const spin = turnSpin() + randomNormal() * variance * 0.14;
+      return {
+        x: hackX,
+        y: 0.35,
+        vx: Math.sin(angle) * speed,
+        vy: Math.cos(angle) * speed,
+        omega: spin,
+        color: currentTeam().color,
+        team: currentTeamKey(),
+        handleAngle: spin >= 0 ? 0.75 : -0.75,
+        stopped: false
+      };
+    }
+
+    function randomNormal() {
+      let u = 0, v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    }
+
+    function stepStone(stone, dt, opts = {}) {
+      if (stone.stopped) return;
+      const speed = Math.hypot(stone.vx, stone.vy);
+      if (speed < 0.035 || stone.y > meters.h - .3 || Math.abs(stone.x) > meters.w / 2 + .8) {
+        stone.stopped = true;
+        stone.vx = 0;
+        stone.vy = 0;
+        stone.omega = 0;
+        return;
+      }
+
+      const e = envAt(stone.x, stone.y, opts.sweep ?? shouldSweep(stone));
+      const g = 9.81;
+      const drag = e.mu * g;
+      const nx = stone.vx / speed;
+      const ny = stone.vy / speed;
+      const curlSign = Math.sign(stone.omega || 1);
+      const curlForce = curlSign * (0.012 + Math.abs(stone.omega) * 0.011) * (1 - e.meltFilm * .22);
+      const lateral = curlForce + e.anisotropy;
+      const processNoise = opts.noise ? (Math.random() - .5) * opts.noise : 0;
+
+      stone.vx += (-nx * drag + -ny * lateral + processNoise) * dt;
+      stone.vy += (-ny * drag + nx * lateral) * dt;
+      stone.omega *= Math.max(0, 1 - (0.13 + e.mu * 1.6) * dt);
+      stone.handleAngle += stone.omega * dt;
+      stone.x += stone.vx * dt;
+      stone.y += stone.vy * dt;
+
+      const collisionStones = opts.stones || state.stones;
+      for (const other of collisionStones) {
+        const dx = stone.x - other.x;
+        const dy = stone.y - other.y;
+        const dist = Math.max(0.001, Math.hypot(dx, dy));
+        if (dist < 0.29) {
+          const nxHit = dx / dist;
+          const nyHit = dy / dist;
+          const overlap = 0.29 - dist;
+          stone.x += nxHit * overlap * 0.52;
+          stone.y += nyHit * overlap * 0.52;
+          other.x -= nxHit * overlap * 0.48;
+          other.y -= nyHit * overlap * 0.48;
+
+          const otherVx = other.vx || 0;
+          const otherVy = other.vy || 0;
+          const relVx = stone.vx - otherVx;
+          const relVy = stone.vy - otherVy;
+          const impactSpeed = relVx * nxHit + relVy * nyHit;
+          if (impactSpeed > 0) continue;
+          const restitution = 0.82;
+          const impulse = -impactSpeed * (1 + restitution) * 0.5;
+          stone.vx += impulse * nxHit;
+          stone.vy += impulse * nyHit;
+          other.vx = otherVx - impulse * nxHit * 0.96;
+          other.vy = otherVy - impulse * nyHit * 0.96;
+          const tangent = (-relVx * nyHit + relVy * nxHit) * 0.05;
+          other.vx += -nyHit * tangent;
+          other.vy += nxHit * tangent;
+          stone.omega *= 0.68;
+        }
+      }
+    }
+
+    function stepFieldStones(dt, stones = state.stones) {
+      for (const stone of stones) {
+        const speed = Math.hypot(stone.vx || 0, stone.vy || 0);
+        if (speed < 0.025) {
+          stone.vx = 0;
+          stone.vy = 0;
+          continue;
+        }
+        const e = envAt(stone.x, stone.y, false);
+        const drag = e.mu * 9.81;
+        stone.vx -= (stone.vx / speed) * drag * dt;
+        stone.vy -= (stone.vy / speed) * drag * dt;
+        stone.x += stone.vx * dt;
+        stone.y += stone.vy * dt;
+        stone.x = clamp(stone.x, -meters.w / 2 - .4, meters.w / 2 + .4);
+        stone.y = clamp(stone.y, 0, meters.h);
+        stone.handleAngle = (stone.handleAngle || 0) + speed * dt * 0.35;
+      }
+    }
+
+    function shouldSweep(stone) {
+      if (!state.sweeping) return false;
+      const targetY = state.target.y;
+      const speed = Math.hypot(stone.vx, stone.vy);
+      const stoppingDistance = speed * speed / Math.max(0.04, 2 * envAt(stone.x, stone.y, false).mu * 9.81);
+      const projectedY = stone.y + stoppingDistance;
+      return projectedY < targetY + 0.8 && Math.abs(stone.x) < 1.5;
+    }
+
+    function simulatePrediction(samples = 72) {
+      const predictions = [];
+      const stops = [];
+      for (let i = 0; i < samples; i++) {
+        const stone = makeStone(1);
+        const fieldStones = state.stones.map(s => ({ ...s }));
+        const path = [];
+        let steps = 0;
+        for (let t = 0; t < 42 && !stone.stopped; t += 0.035) {
+          stepStone(stone, 0.035, { sweep: strategySweep(stone), noise: 0.004, stones: fieldStones });
+          stepFieldStones(0.035, fieldStones);
+          if (steps % 3 === 0) path.push({ x: stone.x, y: stone.y });
+          steps++;
+        }
+        predictions.push(path);
+        stops.push({ x: stone.x, y: stone.y });
+      }
+
+      const mean = stops.reduce((a, p) => ({ x: a.x + p.x / stops.length, y: a.y + p.y / stops.length }), { x: 0, y: 0 });
+      const spread = Math.sqrt(stops.reduce((s, p) => s + ((p.x - mean.x) ** 2 + (p.y - mean.y) ** 2), 0) / stops.length);
+      const buttonProb = stops.filter(p => Math.hypot(p.x - state.target.x, p.y - state.target.y) < 0.61).length / stops.length;
+      const meanCurl = stops.reduce((s, p) => s + p.x, 0) / stops.length;
+      state.predictions = predictions;
+      state.stats = { mean, spread, buttonProb, meanCurl };
+      updateStats();
+    }
+
+    function strategySweep(stone) {
+      const mode = ui.strategy.value;
+      if (mode === "takeout") return stone.y < 29 && Math.abs(stone.x) < .9;
+      if (mode === "guard") return stone.y < 28;
+      return shouldSweep(stone);
+    }
+
+    function updateStats() {
+      if (!state.stats) return;
+      readout("expectedStop").textContent = `${state.stats.mean.x.toFixed(2)} m, ${state.stats.mean.y.toFixed(2)} m`;
+      readout("uncertainty").textContent = `${state.stats.spread.toFixed(2)} m`;
+      readout("buttonProb").textContent = `${Math.round(state.stats.buttonProb * 100)}%`;
+      readout("meanCurl").textContent = `${state.stats.meanCurl.toFixed(2)} m`;
+    }
+
+    function storageGet(key) {
+      try {
+        if (typeof localStorage === "undefined") return null;
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    }
+
+    function storageSet(key, value) {
+      try {
+        if (typeof localStorage !== "undefined") localStorage.setItem(key, value);
+      } catch {
+        // Browser storage can be unavailable in some preview modes; keep the in-memory log.
+      }
+    }
+
+    function loadMatchLog() {
+      try {
+        state.matchLog = JSON.parse(storageGet("curlingMatchLog") || "[]");
+      } catch {
+        state.matchLog = [];
+      }
+      renderMatchLog();
+    }
+
+    function saveMatchLog() {
+      storageSet("curlingMatchLog", JSON.stringify(state.matchLog));
+      renderMatchLog();
+    }
+
+    function createShotRecord(stone) {
+      return {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        shot: state.deliveryIndex + 1,
+        team: currentTeam().name,
+        hammer: state.teams[state.hammer].name,
+        strategy: ui.strategy.value,
+        weight: weightPresets[ui.weight.value].label,
+        turn: ui.turn.value === "in" ? "in-turn / clockwise" : "out-turn / counter",
+        hack: ui.hack.value,
+        speed: val("speed"),
+        push: val("push"),
+        twist: turnSpin(),
+        broomX: state.target.x,
+        broomY: state.target.y,
+        expectedX: state.stats?.mean.x ?? null,
+        expectedY: state.stats?.mean.y ?? null,
+        uncertainty: state.stats?.spread ?? null,
+        buttonProbability: state.stats?.buttonProb ?? null,
+        releaseX: stone.x,
+        releaseY: stone.y,
+        finalX: null,
+        finalY: null,
+        score: null,
+        result: "in progress",
+        time: new Date().toISOString()
+      };
+    }
+
+    function finishShotRecord(stone) {
+      if (!state.activeShotRecord) return;
+      const d = Math.hypot(stone.x - state.target.x, stone.y - state.target.y);
+      state.activeShotRecord.finalX = stone.x;
+      state.activeShotRecord.finalY = stone.y;
+      state.activeShotRecord.score = Math.max(0, 100 - d * 44);
+      state.activeShotRecord.result = `${stone.x.toFixed(2)} m, ${stone.y.toFixed(2)} m`;
+      state.matchLog.unshift(state.activeShotRecord);
+      state.activeShotRecord = null;
+      saveMatchLog();
+    }
+
+    function renderMatchLog() {
+      const log = readout("shotLog");
+      if (!log) return;
+      readout("logCount").textContent = String(state.matchLog.length);
+      log.innerHTML = "";
+      if (!state.matchLog.length) {
+        log.innerHTML = "<p>No shots logged yet.</p>";
+        return;
+      }
+      for (const item of state.matchLog.slice(0, 12)) {
+        const row = document.createElement("div");
+        row.className = "shot-entry";
+        row.innerHTML = `
+          <strong>#${item.shot}</strong>
+          <span>${item.team} ${item.weight}, ${item.turn}<br>
+          broom ${formatPoint(item.broomX, item.broomY)} -> stop ${formatPoint(item.finalX, item.finalY)}</span>
+        `;
+        log.appendChild(row);
+      }
+    }
+
+    function formatPoint(x, y) {
+      if (x === null || y === null || x === undefined || y === undefined) return "--";
+      return `${Number(x).toFixed(2)}, ${Number(y).toFixed(2)}`;
+    }
+
+    function exportMatchLog() {
+      const fields = ["time","shot","team","hammer","strategy","weight","turn","hack","speed","push","twist","broomX","broomY","expectedX","expectedY","uncertainty","buttonProbability","releaseX","releaseY","finalX","finalY","score","result"];
+      const rows = [fields.join(",")].concat(state.matchLog.map(item => fields.map(field => csvCell(item[field])).join(",")));
+      const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `curling-match-log-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function csvCell(value) {
+      const text = value === null || value === undefined ? "" : String(value);
+      return `"${text.replaceAll('"', '""')}"`;
+    }
+
+    function worldToCanvas(x, y) {
+      const bounds = currentView();
+      const margin = 42;
+      const sx = (canvas.width - margin * 2) / (bounds.xMax - bounds.xMin);
+      const sy = (canvas.height - margin * 2) / (bounds.yMax - bounds.yMin);
+      return {
+        x: margin + (x - bounds.xMin) * sx,
+        y: canvas.height - margin - (y - bounds.yMin) * sy
+      };
+    }
+
+    function canvasToWorld(x, y) {
+      const bounds = currentView();
+      const margin = 42;
+      const sx = (canvas.width - margin * 2) / (bounds.xMax - bounds.xMin);
+      const sy = (canvas.height - margin * 2) / (bounds.yMax - bounds.yMin);
+      return {
+        x: clamp(bounds.xMin + (x - margin) / sx, -meters.w / 2, meters.w / 2),
+        y: clamp(bounds.yMin + (canvas.height - margin - y) / sy, bounds.yMin, bounds.yMax)
+      };
+    }
+
+    function getScales() {
+      const bounds = currentView();
+      const margin = 42;
+      return {
+        sx: (canvas.width - margin * 2) / (bounds.xMax - bounds.xMin),
+        sy: (canvas.height - margin * 2) / (bounds.yMax - bounds.yMin)
+      };
+    }
+
+    function currentView() {
+      const mode = ui.camera?.value || "full";
+      if (mode === "house") {
+        return {
+          xMin: -2.45,
+          xMax: 2.45,
+          yMin: sheet.farTee - 4.8,
+          yMax: sheet.farTee + 3.2
+        };
+      }
+      if (mode === "delivery") {
+        return {
+          xMin: -2.45,
+          xMax: 2.45,
+          yMin: 0,
+          yMax: 11.2
+        };
+      }
+      return {
+        xMin: -meters.w / 2,
+        xMax: meters.w / 2,
+        yMin: view.yMin,
+        yMax: view.yMax
+      };
+    }
+
+    function drawRink() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, "#f7fcff");
+      grad.addColorStop(1, "#dff2f7");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let y = 0; y < canvas.height; y += 9) {
+        for (let x = 0; x < canvas.width; x += 9) {
+          const n = smoothNoise(x * .014, y * .014);
+          ctx.fillStyle = `rgba(70, 145, 175, ${0.018 + n * 0.035})`;
+          ctx.fillRect(x, y, 1.2, 1.2);
+        }
+      }
+
+      const bounds = currentView();
+      const left = worldToCanvas(Math.max(-meters.w / 2, bounds.xMin), 0).x;
+      const right = worldToCanvas(Math.min(meters.w / 2, bounds.xMax), 0).x;
+      const top = worldToCanvas(0, Math.min(view.yMax, bounds.yMax)).y;
+      const bottom = worldToCanvas(0, Math.max(view.yMin, bounds.yMin)).y;
+      ctx.strokeStyle = "#83adbf";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(left, top, right - left, bottom - top);
+
+      drawLine(0, view.yMin, 0, view.yMax, "#9bc3d1", 1);
+      drawLine(-meters.w / 2, sheet.hackLine, meters.w / 2, sheet.hackLine, "#244c66", 2);
+      drawLine(-meters.w / 2, sheet.farTee - sheet.hogOffset, meters.w / 2, sheet.farTee - sheet.hogOffset, "#c0443f", 3);
+      drawLine(-meters.w / 2, sheet.farTee, meters.w / 2, sheet.farTee, "#244c66", 2);
+      drawLine(-meters.w / 2, sheet.farTee + sheet.backOffset, meters.w / 2, sheet.farTee + sheet.backOffset, "#244c66", 2);
+      drawHack();
+      drawRegionLabels();
+      drawHouse(0, sheet.farTee);
+      drawBroomTarget();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left, top, right - left, bottom - top);
+      ctx.clip();
+      for (const path of state.predictions) drawPath(path, "rgba(31, 117, 188, .14)", 1);
+      drawPath(state.path, "rgba(19, 63, 91, .92)", 3);
+      ctx.restore();
+
+      for (const s of state.stones) drawStone(s, false);
+      if (state.stone) drawStone(state.stone, true);
+    }
+
+    function drawLine(x1, y1, x2, y2, color, width) {
+      const a = worldToCanvas(x1, y1), b = worldToCanvas(x2, y2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+
+    function drawHouse(x, y) {
+      const rings = [
+        [1.83, "#1f75bc"],
+        [1.22, "#ffffff"],
+        [0.61, "#d94a44"],
+        [0.18, "#ffffff"]
+      ];
+      const scale = getScales().sy;
+      for (const [r, color] of rings) {
+        const c = worldToCanvas(x, y);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, r * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(34, 63, 80, .18)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+
+    function drawHack() {
+      const scale = getScales().sy;
+      const c = worldToCanvas(0, sheet.hackLine + 0.25);
+      const hackY = c.y;
+      const hackW = Math.max(10, sheet.hackWidth * getScales().sx);
+      const hackH = Math.max(8, 0.34 * scale);
+      const centers = [
+        -(sheet.hackInside + sheet.hackWidth / 2),
+        sheet.hackInside + sheet.hackWidth / 2
+      ];
+      ctx.save();
+      for (const x of centers) {
+        const p = worldToCanvas(x, sheet.hackLine + 0.25);
+        ctx.fillStyle = "#26394a";
+        roundRect(p.x - hackW / 2, hackY - hackH / 2, hackW, hackH, 3);
+        ctx.fill();
+        ctx.fillStyle = "#f6f8fa";
+        ctx.font = "10px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(x < 0 ? "L" : "R", p.x, hackY + 3);
+      }
+      ctx.fillStyle = "#26394a";
+      ctx.font = "11px Inter, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("delivery hack", worldToCanvas(-meters.w / 2 + 0.18, 0.65).x, worldToCanvas(0, 0.65).y);
+      ctx.restore();
+    }
+
+    function drawBroomTarget() {
+      const c = worldToCanvas(state.target.x, state.target.y);
+      const scale = getScales().sy;
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(-0.18);
+      ctx.strokeStyle = "#533b23";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -4);
+      ctx.lineTo(0, -Math.max(16, 1.25 * scale));
+      ctx.stroke();
+      ctx.fillStyle = "#efc453";
+      ctx.strokeStyle = "#1e3542";
+      ctx.lineWidth = 1.1;
+      const headW = Math.max(12, 0.55 * scale);
+      const headH = Math.max(5, 0.16 * scale);
+      roundRect(-headW / 2, -headH / 2, headW, headH, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#102e42";
+      ctx.font = "10px Inter, sans-serif";
+      ctx.fillText("vice", headW / 2 + 5, 4);
+      ctx.restore();
+
+      ctx.strokeStyle = "rgba(16, 46, 66, .46)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(c.x - 18, c.y);
+      ctx.lineTo(c.x + 18, c.y);
+      ctx.moveTo(c.x, c.y - 18);
+      ctx.lineTo(c.x, c.y + 18);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function drawRegionLabels() {
+      const regions = [
+        [1, "Long guard", sheet.farTee - sheet.hogOffset + 0.75],
+        [2, "Mid guard", sheet.farTee - sheet.hogOffset + 2.10],
+        [3, "Tight guard", sheet.farTee - sheet.hogOffset + 3.45],
+        [4, "Top 12", sheet.farTee - sheet.house[0]],
+        [5, "Top 8", sheet.farTee - sheet.house[1]],
+        [6, "Top 4", sheet.farTee - sheet.house[2]],
+        [7, "Button", sheet.farTee],
+        [8, "Back 4", sheet.farTee + sheet.house[2]],
+        [9, "Back 8", sheet.farTee + sheet.house[1]],
+        [10, "Back 12", sheet.farTee + sheet.house[0]]
+      ];
+      const left = worldToCanvas(-meters.w / 2, 0).x;
+      const right = worldToCanvas(meters.w / 2, 0).x;
+      ctx.save();
+      ctx.font = "10px Inter, sans-serif";
+      ctx.textBaseline = "middle";
+      for (const [num, label, y] of regions) {
+        const p = worldToCanvas(-meters.w / 2 + 0.22, y);
+        ctx.strokeStyle = "rgba(26, 74, 102, .13)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(left, p.y);
+        ctx.lineTo(right, p.y);
+        ctx.stroke();
+
+        ctx.fillStyle = num === 7 ? "#163b57" : "rgba(255, 255, 255, .88)";
+        ctx.strokeStyle = num === 7 ? "#163b57" : "#89adbd";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, num === 10 ? 11 : 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = num === 7 ? "#ffffff" : "#244c66";
+        ctx.textAlign = "center";
+        ctx.fillText(String(num), p.x, p.y + .5);
+        ctx.fillStyle = "rgba(31, 57, 74, .68)";
+        ctx.textAlign = "left";
+        ctx.fillText(label, p.x + 14, p.y);
+      }
+      ctx.restore();
+    }
+
+    function drawPath(path, color, width) {
+      if (path.length < 2) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      const first = worldToCanvas(path[0].x, path[0].y);
+      ctx.moveTo(first.x, first.y);
+      for (const p of path.slice(1)) {
+        const q = worldToCanvas(p.x, p.y);
+        ctx.lineTo(q.x, q.y);
+      }
+      ctx.stroke();
+    }
+
+    function drawStone(stone, active) {
+      const c = worldToCanvas(stone.x, stone.y);
+      if (c.y < 18 || c.y > canvas.height + 18) return;
+      ctx.save();
+      ctx.shadowColor = "rgba(20, 50, 70, .22)";
+      ctx.shadowBlur = active ? 14 : 8;
+      ctx.shadowOffsetY = 4;
+      ctx.fillStyle = "#f3f6f8";
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = stone.color;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y - 2, 9, 0, Math.PI * 2);
+      ctx.fill();
+      drawStoneHandle(c.x, c.y, stone.handleAngle || 0, stone.color);
+      ctx.strokeStyle = "#1f2c34";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, 15, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawStoneHandle(x, y, angle, color) {
+      ctx.save();
+      ctx.translate(x, y - 4);
+      ctx.rotate(angle);
+      ctx.strokeStyle = "#1b2730";
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.quadraticCurveTo(0, -9, 8, 0);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(-8, 0, 3.5, 0, Math.PI * 2);
+      ctx.arc(8, 0, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+    }
+
+    function loop() {
+      stepFieldStones(0.048);
+      if (state.running && state.stone) {
+        for (let i = 0; i < 3; i++) stepStone(state.stone, 0.016, { sweep: shouldSweep(state.stone), noise: 0.001 });
+        state.path.push({ x: state.stone.x, y: state.stone.y });
+        if (state.stone.stopped) {
+          const stoppedStone = state.stone;
+          finishShotRecord(stoppedStone);
+          state.stones.push({
+            x: stoppedStone.x,
+            y: stoppedStone.y,
+            color: stoppedStone.color,
+            team: stoppedStone.team,
+            handleAngle: stoppedStone.handleAngle
+          });
+          state.deliveryIndex = Math.min(16, state.deliveryIndex + 1);
+          state.running = false;
+          state.mode = "Stopped";
+          state.stone = null;
+          state.observerBias = clamp(state.observerBias + (Math.random() - .5) * 0.0015, -0.004, 0.004);
+          suggestNextCall();
+          simulatePrediction(56);
+          scheduleComputerTurn();
+        }
+      }
+      updateLive();
+      drawRink();
+      requestAnimationFrame(loop);
+    }
+
+    function updateLive() {
+      readout("modeLabel").textContent = state.mode;
+      readout("agentA").textContent = state.sweeping ? "active" : "idle";
+      readout("agentB").textContent = state.running && state.sweeping ? "correcting" : "idle";
+      readout("agentC").textContent = Math.abs(state.observerBias) > .001 ? "adapted" : "learning";
+      readout("handleTurn").textContent = ui.turn.value === "in" ? "in-turn / clockwise" : "out-turn / counter";
+      updateGamePanel();
+      if (!state.stone) {
+        readout("velocity").textContent = "0.00 m/s";
+        readout("spinLive").textContent = `${turnSpin().toFixed(2)} rad/s`;
+        readout("friction").textContent = "0.000";
+        readout("film").textContent = "0.00";
+        return;
+      }
+      const speed = Math.hypot(state.stone.vx, state.stone.vy);
+      const env = envAt(state.stone.x, state.stone.y);
+      readout("velocity").textContent = `${speed.toFixed(2)} m/s`;
+      readout("spinLive").textContent = `${state.stone.omega.toFixed(2)} rad/s`;
+      readout("friction").textContent = env.mu.toFixed(3);
+      readout("film").textContent = env.meltFilm.toFixed(2);
+      const d = Math.hypot(state.stone.x - state.target.x, state.stone.y - state.target.y);
+      readout("score").textContent = state.stone.stopped ? `${Math.max(0, 100 - d * 44).toFixed(0)} / 100` : "tracking";
+    }
+
+    function throwStone() {
+      if (state.running || state.deliveryIndex >= 16) {
+        state.mode = state.deliveryIndex >= 16 ? "End complete" : "Throwing";
+        return;
+      }
+      if (isComputerTurn()) {
+        state.mode = "Computer throwing";
+      }
+      state.stone = makeStone(0);
+      state.activeShotRecord = createShotRecord(state.stone);
+      state.path = [{ x: state.stone.x, y: state.stone.y }];
+      state.running = true;
+      state.sweeping = false;
+      state.mode = `${currentTeam().name} throwing${isComputerTurn() ? " (computer)" : ""}`;
+    }
+
+    function reset() {
+      state.running = false;
+      state.sweeping = false;
+      state.stone = null;
+      state.path = [];
+      state.predictions = [];
+      state.stats = null;
+      state.stones = [];
+      state.deliveryIndex = 0;
+      clearComputerTimer();
+      state.mode = "Ready";
+      state.seed = Math.floor(Math.random() * 900) + 100;
+      readout("iceSeed").textContent = `seed ${state.seed}`;
+      readout("expectedStop").textContent = "--";
+      readout("uncertainty").textContent = "--";
+      readout("buttonProb").textContent = "--";
+      readout("meanCurl").textContent = "--";
+      suggestNextCall();
+      updateGamePanel();
+      simulatePrediction(64);
+      scheduleComputerTurn();
+    }
+
+    function applyWeightPreset(repredict = true, preserveTarget = false) {
+      const preset = weightPresets[ui.weight.value];
+      ui.speed.value = preset.speed;
+      if (preserveTarget) {
+        state.target = { ...state.target };
+      } else if (ui.weight.value === "control" || ui.weight.value === "normal" || ui.weight.value === "peel") {
+        state.target = pickTakeoutTarget();
+      } else {
+        state.target = { ...preset.target };
+      }
+      if (ui.weight.value === "guard") ui.angle.value = state.target.x >= 0 ? 1.8 : -1.8;
+      if (ui.weight.value === "draw") ui.angle.value = ui.turn.value === "in" ? 3.2 : -3.2;
+      updateLabels();
+      if (repredict) simulatePrediction(64);
+    }
+
+    function applyTurnPreset(repredict = true) {
+      const magnitude = Math.max(0.75, Math.abs(val("spin")));
+      ui.spin.value = ui.turn.value === "in" ? magnitude : -magnitude;
+      if (ui.weight.value === "draw" || ui.weight.value === "guard") {
+        ui.angle.value = ui.turn.value === "in" ? Math.abs(val("angle")) : -Math.abs(val("angle"));
+      }
+      updateLabels();
+      if (repredict) simulatePrediction(64);
+    }
+
+    function pickTakeoutTarget() {
+      if (!state.stones.length) return { x: 0, y: sheet.farTee };
+      const opponent = currentTeamKey() === "blue" ? "yellow" : "blue";
+      const candidates = state.stones
+        .filter(stone => stone.team === opponent)
+        .sort((a, b) => Math.hypot(a.x, a.y - sheet.farTee) - Math.hypot(b.x, b.y - sheet.farTee));
+      return candidates[0] ? { x: candidates[0].x, y: candidates[0].y } : { x: 0, y: sheet.farTee };
+    }
+
+    function coinFlip() {
+      state.hammer = Math.random() < 0.5 ? "blue" : "yellow";
+      state.coinFlipped = true;
+      state.deliveryIndex = 0;
+      state.stones = [];
+      state.stone = null;
+      state.path = [];
+      clearComputerTimer();
+      state.mode = "Coin flipped";
+      suggestNextCall();
+      updateLabels();
+      simulatePrediction(64);
+      scheduleComputerTurn();
+    }
+
+    function clearComputerTimer() {
+      if (state.computerTimer) {
+        clearTimeout(state.computerTimer);
+        state.computerTimer = null;
+      }
+    }
+
+    function scheduleComputerTurn() {
+      clearComputerTimer();
+      if (!isComputerTurn() || state.running || state.deliveryIndex >= 16) return;
+      state.mode = "Computer thinking";
+      updateGamePanel();
+      state.computerTimer = setTimeout(() => {
+        state.computerTimer = null;
+        if (!isComputerTurn() || state.running || state.deliveryIndex >= 16) return;
+        makeComputerCall();
+        simulatePrediction(48);
+        throwStone();
+      }, 900);
+    }
+
+    function makeComputerCall() {
+      suggestNextCall();
+      const jitter = (Math.random() - 0.5);
+      ui.angle.value = Number(ui.angle.value) + jitter * 0.55;
+      ui.push.value = clamp(Number(ui.push.value) + jitter * 0.08, -0.25, 0.35);
+      ui.spin.value = turnSpin() + jitter * 0.18;
+      state.target = {
+        x: clamp(state.target.x + jitter * 0.18, -meters.w / 2, meters.w / 2),
+        y: clamp(state.target.y + (Math.random() - 0.5) * 0.45, 0, meters.h)
+      };
+      state.mode = "Computer call set";
+      updateLabels();
+    }
+
+    function setGameMode() {
+      state.gameMode = ui.gameMode.value;
+      clearComputerTimer();
+      state.mode = modeName();
+      updateLabels();
+      scheduleComputerTurn();
+    }
+
+    function suggestNextCall() {
+      const teamKey = currentTeamKey();
+      const opponent = teamKey === "blue" ? "yellow" : "blue";
+      const opponentShot = state.stones
+        .filter(stone => stone.team === opponent)
+        .sort((a, b) => Math.hypot(a.x, a.y - sheet.farTee) - Math.hypot(b.x, b.y - sheet.farTee))[0];
+
+      if (state.deliveryIndex < 4) {
+        ui.strategy.value = "guard";
+        ui.weight.value = "guard";
+        state.target = { x: state.deliveryIndex % 2 === 0 ? -0.35 : 0.35, y: sheet.farTee - sheet.hogOffset + 2.10 };
+        ui.angle.value = state.target.x < 0 ? -1.9 : 1.9;
+      } else if (opponentShot && Math.hypot(opponentShot.x, opponentShot.y - sheet.farTee) < 1.25) {
+        ui.strategy.value = "takeout";
+        ui.weight.value = "control";
+        state.target = { x: opponentShot.x, y: opponentShot.y };
+        ui.angle.value = opponentShot.x < 0 ? -0.6 : 0.6;
+      } else {
+        ui.strategy.value = "button";
+        ui.weight.value = "draw";
+        state.target = { x: 0, y: sheet.farTee };
+        ui.angle.value = ui.turn.value === "in" ? 3.2 : -3.2;
+      }
+      ui.turn.value = state.target.x < 0 ? "out" : "in";
+      applyWeightPreset(false, true);
+      applyTurnPreset(false);
+      updateLabels();
+    }
+
+    function applyStrategyDefaults() {
+      const mode = ui.strategy.value;
+      if (mode === "guard") {
+        ui.weight.value = "guard";
+        ui.angle.value = 1.9;
+        state.target = { x: 0, y: sheet.farTee - sheet.hogOffset + 2.10 };
+      } else if (mode === "takeout") {
+        ui.weight.value = "control";
+        ui.angle.value = -0.4;
+        state.target = pickTakeoutTarget();
+      } else {
+        ui.weight.value = "draw";
+        ui.angle.value = 3.2;
+        state.target = { x: 0, y: sheet.farTee };
+      }
+      applyWeightPreset(false);
+      applyTurnPreset(false);
+      updateLabels();
+      simulatePrediction(64);
+    }
+
+    document.querySelectorAll("input").forEach(el => {
+      el.addEventListener("input", () => {
+        updateLabels();
+        state.mode = "Tuned";
+      });
+      el.addEventListener("change", () => simulatePrediction(56));
+    });
+
+    ui.strategy.addEventListener("change", applyStrategyDefaults);
+    ui.camera.addEventListener("change", () => {
+      state.mode = ui.camera.value === "house" ? "House zoom" : ui.camera.value === "delivery" ? "Delivery zoom" : "Full sheet";
+    });
+    ui.gameMode.addEventListener("change", setGameMode);
+    ui.weight.addEventListener("change", () => applyWeightPreset(true));
+    ui.turn.addEventListener("change", () => applyTurnPreset(true));
+    readout("throwBtn").addEventListener("click", throwStone);
+    readout("predictBtn").addEventListener("click", () => {
+      state.mode = "Predicting";
+      simulatePrediction(96);
+      state.mode = "Ready";
+    });
+    readout("sweepBtn").addEventListener("click", () => {
+      state.sweeping = !state.sweeping;
+      state.mode = state.sweeping ? "Sweeping" : "Ready";
+    });
+    readout("resetBtn").addEventListener("click", reset);
+    readout("coinBtn").addEventListener("click", coinFlip);
+    readout("nextCallBtn").addEventListener("click", () => {
+      if (isComputerTurn()) {
+        state.mode = "Computer has the call";
+        return;
+      }
+      suggestNextCall();
+      state.mode = "Call updated";
+      simulatePrediction(64);
+    });
+    readout("fullViewBtn").addEventListener("click", () => {
+      ui.camera.value = "full";
+      state.mode = "Full sheet";
+    });
+    readout("houseViewBtn").addEventListener("click", () => {
+      ui.camera.value = "house";
+      state.mode = "House zoom";
+    });
+    readout("exportLogBtn").addEventListener("click", exportMatchLog);
+    readout("clearLogBtn").addEventListener("click", () => {
+      state.matchLog = [];
+      saveMatchLog();
+    });
+
+    canvas.addEventListener("pointerdown", event => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width * canvas.width;
+      const y = (event.clientY - rect.top) / rect.height * canvas.height;
+      state.target = canvasToWorld(x, y);
+      state.mode = "Target set";
+      simulatePrediction(56);
+    });
+
+    updateLabels();
+    loadMatchLog();
+    simulatePrediction(72);
+    loop();
+  </script>
+</body>
+</html>
