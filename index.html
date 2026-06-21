@@ -349,9 +349,12 @@
       <div class="readout">
         <div class="metric"><strong>Coin flip</strong><span id="coinResult">not flipped</span></div>
         <div class="metric"><strong>Hammer</strong><span id="hammerTeam">--</span></div>
+        <div class="metric"><strong>End</strong><span id="endNumber">1 / 8</span></div>
+        <div class="metric"><strong>Score</strong><span id="scoreboard">Blue 0 - Yellow 0</span></div>
         <div class="metric"><strong>Throwing now</strong><span id="currentTeam">--</span></div>
         <div class="metric"><strong>Control</strong><span id="controlMode">you control both</span></div>
         <div class="metric"><strong>Stone</strong><span id="shotCount">0 / 16</span></div>
+        <div class="metric"><strong>Shot rock</strong><span id="shotRock">none</span></div>
       </div>
 
       <h2>Ice Chemistry</h2>
@@ -370,8 +373,11 @@
         <button id="resetBtn">Reset</button>
         <button id="coinBtn">Coin flip</button>
         <button id="nextCallBtn">Next call</button>
+        <button id="nextEndBtn">Next end</button>
         <button id="fullViewBtn">Full sheet</button>
         <button id="houseViewBtn">House zoom</button>
+        <button id="saveStateBtn">Save game</button>
+        <button id="loadStateBtn">Load game</button>
       </div>
     </aside>
 
@@ -418,6 +424,13 @@
         <div class="metric"><strong>Uncertainty radius</strong><span id="uncertainty">--</span></div>
         <div class="metric"><strong>Button probability</strong><span id="buttonProb">--</span></div>
         <div class="metric"><strong>Mean curl</strong><span id="meanCurl">--</span></div>
+      </div>
+
+      <h2>Training Notes</h2>
+      <div class="readout">
+        <div class="metric"><strong>Broom + handle</strong><span id="tutorialBroom">Aim outside, curl back to target.</span></div>
+        <div class="metric"><strong>Weight</strong><span id="tutorialWeight">More weight curls less and hits harder.</span></div>
+        <div class="metric"><strong>Takeout physics</strong><span id="tutorialCollision">Nose hits remove straight; angled hits roll.</span></div>
       </div>
 
       <h2>Agents</h2>
@@ -485,6 +498,10 @@
       },
       hammer: "yellow",
       coinFlipped: false,
+      endNumber: 1,
+      maxEnds: 8,
+      score: { blue: 0, yellow: 0 },
+      lastEndResult: null,
       deliveryIndex: 0,
       gameMode: "single",
       humanTeam: "blue",
@@ -567,14 +584,71 @@
     function updateGamePanel() {
       const teamKey = currentTeamKey();
       const team = state.teams[teamKey];
+      const houseState = scoreHouse();
       readout("coinResult").textContent = state.coinFlipped ? `${state.teams[state.hammer].name} won hammer` : "not flipped";
       readout("hammerTeam").textContent = state.teams[state.hammer].name;
+      readout("endNumber").textContent = `${state.endNumber} / ${state.maxEnds}`;
+      readout("scoreboard").textContent = `Blue ${state.score.blue} - Yellow ${state.score.yellow}`;
       readout("currentTeam").textContent = `${team.name} throws${isComputerTurn() ? " (computer)" : ""}`;
       readout("controlMode").textContent = controlLabel();
       readout("teamPill").textContent = team.name;
       readout("teamPill").style.color = team.color;
       readout("shotCount").textContent = `${state.deliveryIndex} / 16`;
+      readout("shotRock").textContent = houseState.scoringTeam ? `${state.teams[houseState.scoringTeam].name} ${houseState.points}` : "none in house";
       updateSkipCall();
+      updateTutorial();
+    }
+
+    function scoreHouse() {
+      const inHouse = state.stones
+        .map(stone => ({ ...stone, distance: Math.hypot(stone.x, stone.y - sheet.farTee) }))
+        .filter(stone => stone.distance <= sheet.house[0] + 0.145)
+        .sort((a, b) => a.distance - b.distance);
+      if (!inHouse.length) return { scoringTeam: null, points: 0, shot: null };
+      const scoringTeam = inHouse[0].team;
+      const blocker = inHouse.find(stone => stone.team !== scoringTeam);
+      const limit = blocker ? blocker.distance : Infinity;
+      const points = inHouse.filter(stone => stone.team === scoringTeam && stone.distance < limit).length;
+      return { scoringTeam, points, shot: inHouse[0] };
+    }
+
+    function completeEnd() {
+      const result = scoreHouse();
+      state.lastEndResult = { end: state.endNumber, ...result };
+      if (result.scoringTeam && result.points > 0) {
+        state.score[result.scoringTeam] += result.points;
+        state.hammer = result.scoringTeam === "blue" ? "yellow" : "blue";
+        state.mode = `${state.teams[result.scoringTeam].name} scores ${result.points}`;
+      } else {
+        state.mode = "Blank end";
+      }
+      state.deliveryIndex = 16;
+      updateGamePanel();
+      saveGameState();
+    }
+
+    function startNextEnd() {
+      clearComputerTimer();
+      if (state.running) return;
+      if (state.deliveryIndex < 16 && state.stones.length > 0) completeEnd();
+      if (state.endNumber >= state.maxEnds) {
+        state.mode = "Match complete";
+        updateGamePanel();
+        return;
+      }
+      state.endNumber += 1;
+      state.deliveryIndex = 0;
+      state.stones = [];
+      state.stone = null;
+      state.path = [];
+      state.predictions = [];
+      state.stats = null;
+      state.target = { x: 0, y: sheet.farTee };
+      state.mode = `End ${state.endNumber}`;
+      suggestNextCall();
+      simulatePrediction(64);
+      saveGameState();
+      scheduleComputerTurn();
     }
 
     function updateSkipCall() {
@@ -700,36 +774,49 @@
 
       const collisionStones = opts.stones || state.stones;
       for (const other of collisionStones) {
-        const dx = stone.x - other.x;
-        const dy = stone.y - other.y;
-        const dist = Math.max(0.001, Math.hypot(dx, dy));
-        if (dist < 0.29) {
-          const nxHit = dx / dist;
-          const nyHit = dy / dist;
-          const overlap = 0.29 - dist;
-          stone.x += nxHit * overlap * 0.52;
-          stone.y += nyHit * overlap * 0.52;
-          other.x -= nxHit * overlap * 0.48;
-          other.y -= nyHit * overlap * 0.48;
-
-          const otherVx = other.vx || 0;
-          const otherVy = other.vy || 0;
-          const relVx = stone.vx - otherVx;
-          const relVy = stone.vy - otherVy;
-          const impactSpeed = relVx * nxHit + relVy * nyHit;
-          if (impactSpeed > 0) continue;
-          const restitution = 0.82;
-          const impulse = -impactSpeed * (1 + restitution) * 0.5;
-          stone.vx += impulse * nxHit;
-          stone.vy += impulse * nyHit;
-          other.vx = otherVx - impulse * nxHit * 0.96;
-          other.vy = otherVy - impulse * nyHit * 0.96;
-          const tangent = (-relVx * nyHit + relVy * nxHit) * 0.05;
-          other.vx += -nyHit * tangent;
-          other.vy += nxHit * tangent;
-          stone.omega *= 0.68;
-        }
+        resolveCollision(stone, other);
       }
+    }
+
+    function resolveCollision(a, b) {
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      const dist = Math.max(0.001, Math.hypot(dx, dy));
+      const diameter = 0.29;
+      if (dist >= diameter) return false;
+      const nxHit = dx / dist;
+      const nyHit = dy / dist;
+      const overlap = diameter - dist;
+      a.x += nxHit * overlap * 0.52;
+      a.y += nyHit * overlap * 0.52;
+      b.x -= nxHit * overlap * 0.48;
+      b.y -= nyHit * overlap * 0.48;
+
+      const avx = a.vx || 0;
+      const avy = a.vy || 0;
+      const bvx = b.vx || 0;
+      const bvy = b.vy || 0;
+      const relVx = avx - bvx;
+      const relVy = avy - bvy;
+      const impactSpeed = relVx * nxHit + relVy * nyHit;
+      if (impactSpeed > 0) return true;
+
+      const restitution = 0.78;
+      const impulse = -impactSpeed * (1 + restitution) * 0.5;
+      a.vx = avx + impulse * nxHit;
+      a.vy = avy + impulse * nyHit;
+      b.vx = bvx - impulse * nxHit * 0.98;
+      b.vy = bvy - impulse * nyHit * 0.98;
+
+      const tangentSpeed = -relVx * nyHit + relVy * nxHit;
+      const roll = tangentSpeed * 0.07;
+      a.vx += nyHit * roll;
+      a.vy += -nxHit * roll;
+      b.vx += -nyHit * roll;
+      b.vy += nxHit * roll;
+      a.omega = (a.omega || 0) * 0.68;
+      b.handleAngle = (b.handleAngle || 0) + roll * 0.4;
+      return true;
     }
 
     function stepFieldStones(dt, stones = state.stones) {
@@ -749,6 +836,14 @@
         stone.x = clamp(stone.x, -meters.w / 2 - .4, meters.w / 2 + .4);
         stone.y = clamp(stone.y, 0, meters.h);
         stone.handleAngle = (stone.handleAngle || 0) + speed * dt * 0.35;
+      }
+      for (let i = 0; i < stones.length; i++) {
+        for (let j = i + 1; j < stones.length; j++) {
+          resolveCollision(stones[i], stones[j]);
+        }
+      }
+      if (stones === state.stones) {
+        state.stones = state.stones.filter(stone => stone.y >= 0 && stone.y <= meters.h && Math.abs(stone.x) <= meters.w / 2 + 0.7);
       }
     }
 
@@ -837,6 +932,7 @@
     function createShotRecord(stone) {
       return {
         id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        end: state.endNumber,
         shot: state.deliveryIndex + 1,
         team: currentTeam().name,
         hammer: state.teams[state.hammer].name,
@@ -869,6 +965,10 @@
       state.activeShotRecord.finalX = stone.x;
       state.activeShotRecord.finalY = stone.y;
       state.activeShotRecord.score = Math.max(0, 100 - d * 44);
+      state.activeShotRecord.error = state.activeShotRecord.expectedX === null
+        ? null
+        : Math.hypot(stone.x - state.activeShotRecord.expectedX, stone.y - state.activeShotRecord.expectedY);
+      state.activeShotRecord.region = regionForTarget(stone.y);
       state.activeShotRecord.result = `${stone.x.toFixed(2)} m, ${stone.y.toFixed(2)} m`;
       state.matchLog.unshift(state.activeShotRecord);
       state.activeShotRecord = null;
@@ -887,10 +987,13 @@
       for (const item of state.matchLog.slice(0, 12)) {
         const row = document.createElement("div");
         row.className = "shot-entry";
+        const errorText = item.error === null || item.error === undefined ? "prediction --" : `miss ${Number(item.error).toFixed(2)} m`;
+        const scoreText = item.score === null || item.score === undefined ? "" : `, score ${Number(item.score).toFixed(0)}/100`;
         row.innerHTML = `
-          <strong>#${item.shot}</strong>
-          <span>${item.team} ${item.weight}, ${item.turn}<br>
-          broom ${formatPoint(item.broomX, item.broomY)} -> stop ${formatPoint(item.finalX, item.finalY)}</span>
+          <strong>E${item.end || 1} #${item.shot}</strong>
+          <span>${item.team}: ${item.weight}, ${item.turn}, ${item.hack} hack<br>
+          broom ${regionForTarget(Number(item.broomY))} ${formatPoint(item.broomX, item.broomY)} -> ${item.region || "stop"} ${formatPoint(item.finalX, item.finalY)}<br>
+          ${errorText}${scoreText}</span>
         `;
         log.appendChild(row);
       }
@@ -902,7 +1005,7 @@
     }
 
     function exportMatchLog() {
-      const fields = ["time","shot","team","hammer","strategy","weight","turn","hack","speed","push","twist","broomX","broomY","expectedX","expectedY","uncertainty","buttonProbability","releaseX","releaseY","finalX","finalY","score","result"];
+      const fields = ["time","end","shot","team","hammer","strategy","weight","turn","hack","speed","push","twist","broomX","broomY","expectedX","expectedY","uncertainty","buttonProbability","releaseX","releaseY","finalX","finalY","region","error","score","result"];
       const rows = [fields.join(",")].concat(state.matchLog.map(item => fields.map(field => csvCell(item[field])).join(",")));
       const blob = new Blob([rows.join("\n")], { type: "text/csv" });
       const url = URL.createObjectURL(blob);
@@ -916,6 +1019,95 @@
     function csvCell(value) {
       const text = value === null || value === undefined ? "" : String(value);
       return `"${text.replaceAll('"', '""')}"`;
+    }
+
+    function saveGameState() {
+      const payload = {
+        seed: state.seed,
+        hammer: state.hammer,
+        coinFlipped: state.coinFlipped,
+        endNumber: state.endNumber,
+        maxEnds: state.maxEnds,
+        score: state.score,
+        deliveryIndex: state.deliveryIndex,
+        gameMode: state.gameMode,
+        humanTeam: state.humanTeam,
+        stones: state.stones,
+        target: state.target,
+        observerBias: state.observerBias,
+        controls: {
+          strategy: ui.strategy.value,
+          weight: ui.weight.value,
+          turn: ui.turn.value,
+          hack: ui.hack.value,
+          speed: ui.speed.value,
+          angle: ui.angle.value,
+          spin: ui.spin.value,
+          push: ui.push.value,
+          roughness: ui.roughness.value,
+          temperature: ui.temperature.value,
+          humidity: ui.humidity.value,
+          pebble: ui.pebble.value,
+          frost: ui.frost.value,
+          camera: ui.camera.value
+        },
+        matchLog: state.matchLog
+      };
+      storageSet("curlingGameState", JSON.stringify(payload));
+      state.mode = "Game saved";
+    }
+
+    function loadGameState() {
+      const raw = storageGet("curlingGameState");
+      if (!raw) {
+        state.mode = "No saved game";
+        return;
+      }
+      try {
+        const payload = JSON.parse(raw);
+        Object.assign(state, {
+          seed: payload.seed ?? state.seed,
+          hammer: payload.hammer ?? state.hammer,
+          coinFlipped: payload.coinFlipped ?? state.coinFlipped,
+          endNumber: payload.endNumber ?? 1,
+          maxEnds: payload.maxEnds ?? 8,
+          score: payload.score ?? { blue: 0, yellow: 0 },
+          deliveryIndex: payload.deliveryIndex ?? 0,
+          gameMode: payload.gameMode ?? "single",
+          humanTeam: payload.humanTeam ?? "blue",
+          stones: payload.stones ?? [],
+          target: payload.target ?? { x: 0, y: sheet.farTee },
+          observerBias: payload.observerBias ?? 0,
+          matchLog: payload.matchLog ?? state.matchLog,
+          running: false,
+          stone: null,
+          path: []
+        });
+        if (payload.controls) {
+          for (const [key, value] of Object.entries(payload.controls)) {
+            if (ui[key]) ui[key].value = value;
+          }
+        }
+        ui.gameMode.value = state.gameMode;
+        readout("iceSeed").textContent = `seed ${state.seed}`;
+        updateLabels();
+        renderMatchLog();
+        simulatePrediction(64);
+        state.mode = "Game loaded";
+        scheduleComputerTurn();
+      } catch {
+        state.mode = "Load failed";
+      }
+    }
+
+    function updateTutorial() {
+      const turn = ui.turn.value === "in" ? "in-turn clockwise" : "out-turn counter-clockwise";
+      const broomSide = state.target.x < -0.08 ? "left" : state.target.x > 0.08 ? "right" : "center";
+      readout("tutorialBroom").textContent = `${turn}: start at the ${broomSide} broom, then let curl return toward the call.`;
+      readout("tutorialWeight").textContent = `${weightPresets[ui.weight.value].label} weight: ${Number(ui.speed.value).toFixed(2)} m/s plus ${Number(ui.push.value).toFixed(2)} push.`;
+      readout("tutorialCollision").textContent = ui.weight.value === "control" || ui.weight.value === "normal" || ui.weight.value === "peel"
+        ? "Contact angle controls roll: nose removes, half-stone rolls both stones."
+        : "Draws score by stopping; contact is usually accidental unless line overlaps.";
     }
 
     function worldToCanvas(x, y) {
@@ -1251,9 +1443,14 @@
           state.mode = "Stopped";
           state.stone = null;
           state.observerBias = clamp(state.observerBias + (Math.random() - .5) * 0.0015, -0.004, 0.004);
-          suggestNextCall();
-          simulatePrediction(56);
-          scheduleComputerTurn();
+          if (state.deliveryIndex >= 16) {
+            completeEnd();
+          } else {
+            suggestNextCall();
+            simulatePrediction(56);
+            saveGameState();
+            scheduleComputerTurn();
+          }
         }
       }
       updateLive();
@@ -1310,6 +1507,9 @@
       state.stats = null;
       state.stones = [];
       state.deliveryIndex = 0;
+      state.endNumber = 1;
+      state.score = { blue: 0, yellow: 0 };
+      state.lastEndResult = null;
       clearComputerTimer();
       state.mode = "Ready";
       state.seed = Math.floor(Math.random() * 900) + 100;
@@ -1396,7 +1596,7 @@
     }
 
     function makeComputerCall() {
-      suggestNextCall();
+      chooseComputerStrategy();
       const jitter = (Math.random() - 0.5);
       ui.angle.value = Number(ui.angle.value) + jitter * 0.55;
       ui.push.value = clamp(Number(ui.push.value) + jitter * 0.08, -0.25, 0.35);
@@ -1407,6 +1607,48 @@
       };
       state.mode = "Computer call set";
       updateLabels();
+    }
+
+    function chooseComputerStrategy() {
+      const team = currentTeamKey();
+      const opponent = team === "blue" ? "yellow" : "blue";
+      const house = scoreHouse();
+      const hasHammer = state.hammer === team;
+      const shotsLeft = 16 - state.deliveryIndex;
+      const behind = state.score[team] < state.score[opponent];
+      const opponentShot = state.stones
+        .filter(stone => stone.team === opponent)
+        .map(stone => ({ ...stone, distance: Math.hypot(stone.x, stone.y - sheet.farTee) }))
+        .sort((a, b) => a.distance - b.distance)[0];
+      const centerGuard = state.stones
+        .filter(stone => stone.y > sheet.farTee - sheet.hogOffset && stone.y < sheet.farTee - sheet.house[0] && Math.abs(stone.x) < 0.75)
+        .sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[0];
+
+      if (centerGuard && !hasHammer && state.deliveryIndex < 10) {
+        ui.strategy.value = "takeout";
+        ui.weight.value = "peel";
+        state.target = { x: centerGuard.x, y: centerGuard.y };
+        ui.angle.value = centerGuard.x < 0 ? -0.7 : 0.7;
+      } else if (house.scoringTeam === opponent && opponentShot && opponentShot.distance < sheet.house[0]) {
+        ui.strategy.value = "takeout";
+        ui.weight.value = behind || shotsLeft <= 4 ? "normal" : "control";
+        state.target = { x: opponentShot.x, y: opponentShot.y };
+        ui.angle.value = opponentShot.x < 0 ? -0.55 : 0.55;
+      } else if (state.deliveryIndex < 4 && hasHammer) {
+        ui.strategy.value = "guard";
+        ui.weight.value = "guard";
+        state.target = { x: state.deliveryIndex % 4 === 0 ? -0.45 : 0.45, y: sheet.farTee - sheet.hogOffset + 2.15 };
+        ui.angle.value = state.target.x < 0 ? -1.8 : 1.8;
+      } else {
+        ui.strategy.value = "button";
+        ui.weight.value = shotsLeft <= 2 && hasHammer ? "backline" : "draw";
+        state.target = { x: hasHammer ? 0.18 : 0, y: sheet.farTee };
+        ui.angle.value = state.target.x < 0 ? -3.0 : 3.0;
+      }
+
+      ui.turn.value = state.target.x < 0 ? "out" : "in";
+      applyWeightPreset(false, true);
+      applyTurnPreset(false);
     }
 
     function setGameMode() {
@@ -1503,6 +1745,7 @@
       state.mode = "Call updated";
       simulatePrediction(64);
     });
+    readout("nextEndBtn").addEventListener("click", startNextEnd);
     readout("fullViewBtn").addEventListener("click", () => {
       ui.camera.value = "full";
       state.mode = "Full sheet";
@@ -1516,6 +1759,8 @@
       state.matchLog = [];
       saveMatchLog();
     });
+    readout("saveStateBtn").addEventListener("click", saveGameState);
+    readout("loadStateBtn").addEventListener("click", loadGameState);
 
     canvas.addEventListener("pointerdown", event => {
       const rect = canvas.getBoundingClientRect();

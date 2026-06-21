@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+
+# Editor and local workspace files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs and temporary files
+*.log
+tmp/
+temp/
+
+# Dependency folders if the prototype later grows into a build app
+node_modules/
+dist/
+build/
+
+# Local environment files
+.env
+.env.*
